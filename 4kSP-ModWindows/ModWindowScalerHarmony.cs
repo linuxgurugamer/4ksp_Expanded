@@ -21,6 +21,9 @@ namespace _4kSP_ModWindows
             try { _4kSP_RnD.ModWindowScalerConfig.Load(); }
             catch (Exception e) { Debug.LogError(TAG + " Load err: " + e); }
 
+            try { _4kSP_RnD.ScrollScalerConfig.Load(); }
+            catch (Exception e) { Debug.LogError(TAG + " Scroll Load err: " + e); }
+
             if (harmonyLoaded) return;
             try
             {

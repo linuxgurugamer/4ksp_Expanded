@@ -30,7 +30,7 @@ namespace _4kSP_RnD
         private GameObject _toolbarGO;
         private bool _windowShown;
         private int _windowId;
-        private Rect _windowRect = new Rect(200, 200, 380, 220);
+        private Rect _windowRect = new Rect(200, 200, 410, 220);
 
         private float _tmpMaxZoom;
         private float _tmpPartsScale;
@@ -361,6 +361,13 @@ namespace _4kSP_RnD
         private bool _showDetected = true;
         private Vector2 _detectedScroll;
 
+        private bool _tmpScrollEnabled;
+        private bool _tmpScrollUseStock;
+        private float _tmpScrollMult;
+        private bool _tmpScrollStockUI;
+        private bool _tmpScrollModWindows;
+        private Vector2 _scrollTestPos;
+
 
         void OnToolbarTrue()
         {
@@ -374,6 +381,13 @@ namespace _4kSP_RnD
             _tmpScale = ModWindowScalerConfig.Scale;
             _tmpKeepOnScreen = ModWindowScalerConfig.KeepOnScreen;
             _tmpLogWindows = ModWindowScalerConfig.LogWindows;
+
+            ScrollScalerConfig.Load();
+            _tmpScrollEnabled = ScrollScalerConfig.Enabled;
+            _tmpScrollUseStock = ScrollScalerConfig.UseStockUIScale;
+            _tmpScrollMult = ScrollScalerConfig.ScrollMultiplier;
+            _tmpScrollStockUI = ScrollScalerConfig.ScaleStockUI;
+            _tmpScrollModWindows = ScrollScalerConfig.ScaleModWindows;
 
         }
 
@@ -389,6 +403,12 @@ namespace _4kSP_RnD
             _4kSP_RnD.ModWindowScalerConfig.Scale = _tmpScale;
             _4kSP_RnD.ModWindowScalerConfig.KeepOnScreen = _tmpKeepOnScreen;
             _4kSP_RnD.ModWindowScalerConfig.LogWindows = _tmpLogWindows;
+
+            _4kSP_RnD.ScrollScalerConfig.Enabled = _tmpScrollEnabled;
+            _4kSP_RnD.ScrollScalerConfig.UseStockUIScale = _tmpScrollUseStock;
+            _4kSP_RnD.ScrollScalerConfig.ScrollMultiplier = _tmpScrollMult;
+            _4kSP_RnD.ScrollScalerConfig.ScaleStockUI = _tmpScrollStockUI;
+            _4kSP_RnD.ScrollScalerConfig.ScaleModWindows = _tmpScrollModWindows;
         }
 
         //Tooltip variables
@@ -540,7 +560,8 @@ namespace _4kSP_RnD
         private readonly string[] tabNames =
             {
                 "R & D Scaling",
-                "Mod Window Scaling"
+                "Mod Window Scaling",
+                "Scroll Speed"
             };
         private int selectedTab;
 
@@ -627,6 +648,50 @@ namespace _4kSP_RnD
                     if (_showDetected)
                         DrawDetectedMods();
                     break;
+
+                case 2:
+                    GUILayout.Label("<color=yellow><b>UI Scroll Speed</b></color>");
+                    if (ScrollScalerConfig.Enabled && !ScrollScalerConfig.EffectiveEnabled)
+                        GUILayout.Label("<i>Disabled in Difficulty Settings (\"Enable UI Scroll Speed Scaler\").</i>");
+
+                    _tmpScrollEnabled = GUILayout.Toggle(_tmpScrollEnabled, "Enabled");
+                    _tmpScrollUseStock = GUILayout.Toggle(_tmpScrollUseStock, new GUIContent(
+                        "Use stock UI Scale",
+                        "Match UI scroll speed multiplier to KSP's stock UI Scale setting"));
+
+                    GUI.enabled = _tmpScrollEnabled && !_tmpScrollUseStock;
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Label(string.Format("Multiplier: {0:F2}x", _tmpScrollMult), GUILayout.Width(150));
+                    float rawMult = GUILayout.HorizontalSlider(_tmpScrollMult,
+                        ScrollScalerConfig.MinMultiplier, ScrollScalerConfig.MaxMultiplier,
+                        GUILayout.Width(180));
+                    _tmpScrollMult = Mathf.Round(rawMult * 4f) / 4f;
+                    GUILayout.EndHorizontal();
+                    GUI.enabled = _tmpScrollEnabled;
+
+                    _tmpScrollStockUI = GUILayout.Toggle(_tmpScrollStockUI, new GUIContent(
+                        "Scale stock UI lists (uGUI)",
+                        "VAB/SPH parts list, R&D parts list, Contracts, PAW, Craft dialog, Settings, etc."));
+                    _tmpScrollModWindows = GUILayout.Toggle(_tmpScrollModWindows, new GUIContent(
+                        "Scale mod windows (IMGUI)",
+                        "Third-party mod scroll views (KER, [x] Science!, MechJeb, 4kSP, etc.)"));
+                    GUI.enabled = true;
+
+                    // Live-update ScrollScalerConfig while interacting with this tab so the
+                    // test scroll box below reflects slider changes immediately.
+                    ScrollScalerConfig.Enabled = _tmpScrollEnabled;
+                    ScrollScalerConfig.UseStockUIScale = _tmpScrollUseStock;
+                    ScrollScalerConfig.ScrollMultiplier = _tmpScrollMult;
+                    ScrollScalerConfig.ScaleStockUI = _tmpScrollStockUI;
+                    ScrollScalerConfig.ScaleModWindows = _tmpScrollModWindows;
+
+                    GUILayout.Space(6);
+                    GUILayout.Label("<i>Test mouse wheel here:</i>");
+                    _scrollTestPos = GUILayout.BeginScrollView(_scrollTestPos, GUILayout.Height(80));
+                    for (int i = 1; i <= 20; i++)
+                        GUILayout.Label("Scroll test line " + i);
+                    GUILayout.EndScrollView();
+                    break;
             }
 
             DrawHorizontalLine(4);
@@ -656,15 +721,42 @@ namespace _4kSP_RnD
                 ModWindowScalerConfig.KeepOnScreen = _tmpKeepOnScreen;
                 ModWindowScalerConfig.LogWindows = _tmpLogWindows;
                 ModWindowScalerConfig.Save();
+                ScrollScalerConfig.Enabled = _tmpScrollEnabled;
+                ScrollScalerConfig.UseStockUIScale = _tmpScrollUseStock;
+                ScrollScalerConfig.ScrollMultiplier = _tmpScrollMult;
+                ScrollScalerConfig.ScaleStockUI = _tmpScrollStockUI;
+                ScrollScalerConfig.ScaleModWindows = _tmpScrollModWindows;
+                ScrollScalerConfig.Save();
                 ApplyTmp();
             }
 
             if (GUILayout.Button("Default"))
             {
-                _tmpMaxZoom = RDScalerConfig.DefaultMaxZoom;
-                _tmpPartsScale = RDScalerConfig.DefaultPartsScale;
-                RDScalerConfig.ResetDefaults();
-                if (_inRnD) ApplyAll();
+                if (selectedTab == 0)
+                {
+                    _tmpMaxZoom = RDScalerConfig.DefaultMaxZoom;
+                    _tmpPartsScale = RDScalerConfig.DefaultPartsScale;
+                    RDScalerConfig.ResetDefaults();
+                    if (_inRnD) ApplyAll();
+                }
+                else if (selectedTab == 1)
+                {
+                    ModWindowScalerConfig.ResetDefaults();
+                    _tmpEnabled = ModWindowScalerConfig.Enabled;
+                    _tmpUseStock = ModWindowScalerConfig.UseStockUIScale;
+                    _tmpScale = ModWindowScalerConfig.Scale;
+                    _tmpKeepOnScreen = ModWindowScalerConfig.KeepOnScreen;
+                    _tmpLogWindows = ModWindowScalerConfig.LogWindows;
+                }
+                else if (selectedTab == 2)
+                {
+                    ScrollScalerConfig.ResetDefaults();
+                    _tmpScrollEnabled = ScrollScalerConfig.Enabled;
+                    _tmpScrollUseStock = ScrollScalerConfig.UseStockUIScale;
+                    _tmpScrollMult = ScrollScalerConfig.ScrollMultiplier;
+                    _tmpScrollStockUI = ScrollScalerConfig.ScaleStockUI;
+                    _tmpScrollModWindows = ScrollScalerConfig.ScaleModWindows;
+                }
             }
 
             if (GUILayout.Button("Close"))

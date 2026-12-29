@@ -55,6 +55,12 @@ namespace FourkSP
             toolTip = "Scale third-party mod IMGUI windows (MechJeb, WaypointManager, etc) for high-DPI displays")]
         public bool modWindowScalerEnabled = true;
 
+        // Same idea as modWindowScalerEnabled, for the UI scroll-speed
+        // multiplier (ScrollScalerHarmony in 4kSP-ModWindows.dll).
+        [GameParameters.CustomParameterUI("Enable UI Scroll Speed Scaler",
+            toolTip = "Scale mouse-wheel scroll speed in stock UI lists and mod IMGUI windows")]
+        public bool scrollScalerEnabled = true;
+
         public override void SetDifficultyPreset(GameParameters.Preset preset)
         {
             useStockUIScale = true;
@@ -63,12 +69,14 @@ namespace FourkSP
             UI_FontSize = 12;
             rdScalerEnabled = true;
             modWindowScalerEnabled = true;
+            scrollScalerEnabled = true;
         }
 
         public override bool Enabled(MemberInfo member, GameParameters parameters)
         {
             if (member.Name == "useStockUIScale" || member.Name == "rdScalerEnabled"
-                || member.Name == "modWindowScalerEnabled")
+                || member.Name == "modWindowScalerEnabled"
+                || member.Name == "scrollScalerEnabled")
                 return true;
             return !useStockUIScale;
         }
